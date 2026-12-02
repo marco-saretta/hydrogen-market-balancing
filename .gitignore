@@ -1,6 +1,10 @@
 # Additional notes
 notes/
 
+# Submodules
+overleaf/
+.gitmodules
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
