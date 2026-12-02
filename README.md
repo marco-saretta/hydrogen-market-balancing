@@ -1,44 +1,57 @@
 # hydrogen-markets-balancing
 
-Optimisation models for comparing hydrogen network balancing regimes, and what they mean for an electrolyser.
+Optimisation models for comparing the balancing regimes proposed for European hydrogen transmission networks, seen from the side of the shipper.
 
-This is the quantitative follow-up to the survey paper *Towards European Hydrogen Market Design: Perspectives from Transmission System Operators* ([arXiv:2603.26451](https://arxiv.org/abs/2603.26451)). The guiding question: what does it mean for an electrolyser to participate in the German, Danish and Dutch hydrogen markets, given their different balancing rules?
+This repository is the quantitative follow-up to *Towards European hydrogen market design: Perspectives from transmission system operators* (Saretta, Raheli and Kazempour, Energy Policy, 2027; [doi:10.1016/j.enpol.2026.115634](https://doi.org/10.1016/j.enpol.2026.115634), [arXiv:2603.26451](https://arxiv.org/abs/2603.26451)). The question is simple to state: a shipper that injects or withdraws hydrogen in Belgium, Denmark, Germany or the Netherlands, when does it pay for an imbalance, how much, and how far does that depend on what other shippers do?
 
 ## Balancing regimes
 
-Each regime is defined by how the system linepack flexibility (SLF) is shared between network users.
+Hydrogen pipelines hold little linepack, so each operator must decide how the system linepack flexibility (SLF) is shared. Part of it can be designated to individual users as an allowance (designated linepack flexibility, DLF). The rest can be kept as a common buffer, managed with helper and causer roles as in natural gas.
 
-| Regime | Example | Individual allowance | Consequence depends on system state | Helper reward |
+| | Netherlands | Denmark | Belgium | Germany |
 | --- | --- | --- | --- | --- |
-| Full DLF | NL (Hynetwork) | yes | no | no |
-| Hybrid | DK (Energinet) | yes | yes | no |
-| Non-DLF | DE (WasABi) | no | yes | yes |
+| Source | Hynetwork terms and conditions | Energinet proposal (2024) | CREG draft study (2026) | Bundesnetzagentur, WasABi |
+| Design | full DLF | hybrid | tolerance per balancing group | shared (non-DLF) |
+| Individual allowance | yes | pro rata to booked capacity | pro rata to booked capacity | none |
+| Consequence depends on other users | no | yes | partly | yes |
+| Helpers rewarded | no | no | possibly | yes |
+| Balancing responsibility | shipper | network user | group of linked entry and exit points | balancing group |
+| Main enforcement | instructions, forced trade | cut-off, then costs | surcharge, instructions, valve closure | balancing energy costs or penalty |
 
-DLF is designated linepack flexibility, an allowance reserved for an individual user. Under full DLF a user is penalised whenever it leaves its band. Under the hybrid it is penalised only if it is also a causer while the system balance is outside the SLF. Under non-DLF there is no individual band: causers pay on their whole position and helpers are paid.
+In short:
+
+- **Full DLF.** A user that leaves its allowance faces consequences whatever the system does.
+- **Hybrid.** A user is charged only when it is outside its allowance, in the same direction as the system, and the system is outside the SLF.
+- **Tolerance per balancing group.** A surcharge applies whenever a group leaves its tolerance zone, and measures escalate when the system pressure leaves the normal zone. Groups cannot be netted against each other.
+- **Shared.** There is no allowance. When the system leaves the green zone, causers pay on their whole position and helpers are paid.
+
+All four are early-phase designs, and several details are still open.
 
 ## Status
 
-Early stage. The current model is a skeleton: it builds player, node and system positions over time, bounds node positions by capacity and the system position by linepack, and solves with a placeholder objective. Settlement rules and the electrolyser decision problem are not implemented yet.
+Early stage. The model builds player, node and system positions over time, bounds node positions by capacity and the system position by linepack, and solves with a placeholder objective. Settlement rules and the shipper decision problem are not implemented yet.
 
-## Setup
+## Getting started
 
-Requires Python 3.13 (Hydra 1.3 does not run on 3.14) and [uv](https://docs.astral.sh/uv/). Models are written in [linopy](https://linopy.readthedocs.io/) and solved with the open-source [HiGHS](https://highs.dev/) solver, which `uv sync` installs; no licence is needed.
+Requires Python 3.13 (Hydra 1.3 does not run on 3.14) and [uv](https://docs.astral.sh/uv/). Models are written in [linopy](https://linopy.readthedocs.io/) and solved with [HiGHS](https://highs.dev/), which `uv sync` installs; no licence is needed.
 
 ```bash
-uv sync                      # creates .venv and installs the package in editable mode
-uv run python main.py        # builds and solves the model, writes the LP file
+uv sync                  # create .venv and install the package
+uv run python main.py    # build and solve the model
 ```
 
-Each run writes its resolved config, log and `model.lp` to `outputs/<date>/<time>/`.
+Each run writes its resolved configuration, log and `model.lp` to `outputs/<date>/<time>/`.
 
 ## Configuration
 
 Settings are managed with [Hydra](https://hydra.cc/) under `config/`:
 
-- `model/default.yaml`: time steps, nodes with capacity bounds, linepack bounds, and players with their nominated position at each node
-- `solver/highs.yaml`: the default solver and its options, passed directly to HiGHS
-- `solver/gurobi.yaml`: optional alternative; needs `uv add gurobipy` and a Gurobi licence, then select it with `solver=gurobi`
-- `paths/default.yaml`: output locations
+| File | Contents |
+| --- | --- |
+| `model/default.yaml` | time steps, nodes and capacity bounds, linepack bounds, players and their nominations |
+| `solver/highs.yaml` | default solver; options are passed directly to HiGHS |
+| `solver/gurobi.yaml` | optional; needs `uv add gurobipy` and a licence, then `solver=gurobi` |
+| `paths/default.yaml` | output locations |
 
 Any value can be overridden on the command line:
 
@@ -49,9 +62,14 @@ uv run python main.py model.timesteps=168 solver.options.time_limit=60
 ## Layout
 
 ```text
-main.py                              entry point
-config/                              Hydra configuration
+main.py                          entry point
+config/                          Hydra configuration
 src/hydrogen_markets_balancing/
-  data_loader.py                     turns the config into labelled bound arrays (time, node, player)
-  model.py                           linopy model
+├── data_loader.py               configuration to labelled arrays (time, node, player)
+├── model.py                     linopy model
+└── logger.py                    console and file logging
 ```
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
